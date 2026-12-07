@@ -53,6 +53,21 @@ export default async function WatchMatchupDetailPage({
   const slotKey = (s: SlotView) => `${s.slot}:${s.slotIndex}`;
   const awayBySlot = new Map(awaySlots.map((s) => [slotKey(s), s]));
 
+  // Bench: shown under the total for reference — never counted. Paired by
+  // position in each team's bench order; the longer bench sets the row count.
+  const benchOf = (v: { slots: SlotView[] }) =>
+    v.slots.filter((s) => s.slot === "BENCH" || s.slot === "IR");
+  const homeBench = benchOf(homeView);
+  const awayBench = benchOf(awayView);
+  const benchRows = Array.from(
+    { length: Math.max(homeBench.length, awayBench.length) },
+    (_, i) => ({ home: homeBench[i], away: awayBench[i] }),
+  );
+  const benchTotal = (slots: SlotView[]) =>
+    slots.some((s) => s.points !== null)
+      ? slots.reduce((sum, s) => sum + (s.points ?? 0), 0)
+      : null;
+
   const topPts = (slots: SlotView[]) => Math.max(...slots.map((s) => s.points ?? -Infinity));
   const homeTop = topPts(homeSlots);
   const awayTop = topPts(awaySlots);
@@ -147,6 +162,28 @@ export default async function WatchMatchupDetailPage({
           <div className="label text-center">Total</div>
           <div className="text-right font-mono text-lg font-bold">{fmt1(m.awayPoints)}</div>
         </div>
+
+        {benchRows.length > 0 && (
+          <div>
+            {benchRows.map((row, i) => (
+              <div
+                key={`bench-${i}`}
+                className="grid grid-cols-[1fr_44px_1fr] items-center gap-2 border-b border-line px-3 py-2.5 sm:grid-cols-[1fr_64px_1fr] sm:gap-4 sm:px-[26px]"
+              >
+                {playerCell(row.home, false, Infinity)}
+                <div className="display text-center text-xs text-faint">
+                  {(row.home ?? row.away)?.slot === "IR" ? "IR" : "BN"}
+                </div>
+                {playerCell(row.away, true, Infinity)}
+              </div>
+            ))}
+            <div className="grid grid-cols-[1fr_44px_1fr] items-center gap-2 px-3 py-3 text-faint sm:grid-cols-[1fr_64px_1fr] sm:gap-4 sm:px-[26px]">
+              <div className="font-mono text-[13.5px]">{fmt1(benchTotal(homeBench))}</div>
+              <div className="label text-center">Bench</div>
+              <div className="text-right font-mono text-[13.5px]">{fmt1(benchTotal(awayBench))}</div>
+            </div>
+          </div>
+        )}
       </div>
 
       <p className="note mb-11 mt-3">
