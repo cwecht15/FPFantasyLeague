@@ -73,10 +73,14 @@ export async function applyBestBallLineup(
   // whatever lineup exists rather than blanking it.
   if (roster.size === 0) return false;
 
-  const assignment = bestBallAssignment(template, [...roster.values()]);
   const lineupId = await ensureLineup(teamId, season, week, template);
   await db.transaction(async (tx) => {
     const slots = await tx.select().from(lineupSlots).where(eq(lineupSlots.lineupId, lineupId));
+    // The lineup as it stands breaks ties, so players who haven't scored yet
+    // (all level on 0 mid-week) stay where they are instead of reshuffling.
+    const current = new Map<string, string>();
+    for (const s of slots) if (s.gsisId) current.set(`${s.slot}#${s.slotIndex}`, s.gsisId);
+    const assignment = bestBallAssignment(template, [...roster.values()], current);
     for (const s of slots) {
       const want = assignment.get(`${s.slot}#${s.slotIndex}`) ?? null;
       if (want !== s.gsisId) {
